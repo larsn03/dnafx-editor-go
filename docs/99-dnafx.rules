@@ -1,0 +1,7 @@
+# Allow non-root access to the DNAfx GiT editor interface.
+# Install:  sudo install -m644 docs/99-dnafx.rules /etc/udev/rules.d/99-dnafx.rules
+#           sudo udevadm control --reload-rules && sudo udevadm trigger
+# then replug the pedal. (GROUP=wheel fits this Fedora box; adjust to plugdev
+# on Debian/Ubuntu if your user is in that group.)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5703", MODE="0660", GROUP="wheel"
+SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="5703", MODE="0660", GROUP="wheel"

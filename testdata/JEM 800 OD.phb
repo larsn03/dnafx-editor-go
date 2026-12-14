@@ -1,0 +1,112 @@
+{
+  "effectModule" : {
+    "REVERB" : {
+      "TYPE" : 6,
+      "SWITCH" : 1,
+      "Data" : {
+        "LEVEL" : 14,
+        "DECAY" : 6,
+        "TONE" : 13,
+        "P.DELAY" : 74
+      }
+    },
+    "CAB" : {
+      "TYPE" : 12,
+      "SWITCH" : 1,
+      "Data" : {
+        "TUBE" : 3,
+        "MIC" : 2,
+        "DISTANCE" : 40,
+        "CENTER" : 0
+      }
+    },
+    "DS\/OD" : {
+      "TYPE" : 2,
+      "SWITCH" : 1,
+      "Data" : {
+        "VOLUME" : 50,
+        "GAIN" : 70,
+        "TONE" : 90
+      }
+    },
+    "EQ" : {
+      "TYPE" : 0,
+      "SWITCH" : 0,
+      "Data" : {
+        "250Hz" : 16,
+        "100Hz" : 16,
+        "630Hz" : 16,
+        "1.6KHz" : 16,
+        "4KHz" : 16
+      }
+    },
+    "AMP" : {
+      "TYPE" : 6,
+      "SWITCH" : 1,
+      "Data" : {
+        "BASS" : 50,
+        "TREBLE" : 54,
+        "GAIN" : 81,
+        "PRES" : 68,
+        "MST" : 100,
+        "MID" : 54
+      }
+    },
+    "FX\/COMP" : {
+      "TYPE" : 7,
+      "SWITCH" : 1,
+      "Data" : {
+        "LEVEL" : 49,
+        "RATIO" : 71,
+        "ATTACK" : 100,
+        "THRES" : 0
+      }
+    },
+    "NS GATE" : {
+      "TYPE" : 2,
+      "SWITCH" : 0,
+      "Data" : {
+        "RELEASE" : 50,
+        "ATTACK" : 50,
+        "THRES" : 50
+      }
+    },
+    "MOD" : {
+      "TYPE" : 4,
+      "SWITCH" : 0,
+      "Data" : {
+        "MIX" : 50,
+        "F.BACK" : 50,
+        "RATE" : 50
+      }
+    },
+    "DELAY" : {
+      "TYPE" : 8,
+      "SWITCH" : 0,
+      "Data" : {
+        "LEVEL" : 50,
+        "TIME A" : 1000,
+        "F.BACK" : 50,
+        "SUB A" : 1,
+        "TIME B" : 1000,
+        "SUB B" : 1
+      }
+    }
+  },
+  "Exp" : {
+    "VOL_MIN" : 0,
+    "FUN_SWITCH" : 0,
+    "VOL_MAX" : 100,
+    "PARA_CTRL" : 10,
+    "MODULE_CTRL" : 1,
+    "VOL_SWITCH" : 1
+  },
+  "fileInfo" : {
+    "app" : "HB80 Edit",
+    "app_version" : "V1.0.0",
+    "device" : "HB80",
+    "preset_name" : "JEM 800 OD",
+    "schema" : "HB80 Preset",
+    "device_version" : "V1.0.0"
+  }
+}
