@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>dnafx-editor-go</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg: #14161a; --panel: #1d2026; --panel2: #23262e; --line: #303440;
+  --tx: #e6e8ee; --tx2: #9aa1b2; --acc: #35c1a3; --amber: #e0a44c; --red: #d9615c;
+  --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--tx);
+  font: 14px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+header .brand { font-weight: 700; letter-spacing: .5px; }
+header .brand span { color: var(--acc); }
+header .meta { color: var(--tx2); font-family: var(--mono); font-size: 12px; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  background: #6b4d16; color: var(--amber); font-family: var(--mono); }
+main { display: grid; grid-template-columns: 250px 1fr; gap: 0; height: calc(100vh - 49px); }
+aside { border-right: 1px solid var(--line); overflow-y: auto; background: var(--panel); }
+aside .tools { position: sticky; top: 0; background: var(--panel); padding: 8px;
+  border-bottom: 1px solid var(--line); display: flex; gap: 6px; }
+.slot { display: flex; gap: 8px; padding: 5px 10px; cursor: pointer;
+  font-family: var(--mono); font-size: 12.5px; color: var(--tx2); }
+.slot:hover { background: var(--panel2); }
+.slot.sel { background: #10352e; color: var(--tx); }
+.slot.live::after { content: "▶"; margin-left: auto; color: var(--acc); font-size: 10px; }
+.slot .u { color: var(--amber); width: 10px; }
+.slot .no { color: var(--red); }
+.editor { overflow-y: auto; padding: 14px 18px; }
+.phead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+#name { background: var(--panel2); border: 1px solid var(--line); color: var(--tx);
+  font: 600 16px var(--mono); padding: 7px 10px; border-radius: 6px; width: 240px; }
+#name:focus { outline: 1px solid var(--acc); }
+.tag { font-family: var(--mono); color: var(--tx2); }
+button { background: var(--panel2); border: 1px solid var(--line); color: var(--tx);
+  padding: 7px 14px; border-radius: 6px; cursor: pointer; font: inherit; }
+button:hover { border-color: var(--acc); }
+button.primary { background: #10352e; border-color: var(--acc); color: var(--acc); font-weight: 600; }
+button.warn { border-color: var(--amber); color: var(--amber); }
+button:disabled { opacity: .45; cursor: default; }
+#status { font-family: var(--mono); font-size: 12.5px; min-height: 18px; margin: 6px 0 12px; }
+#status.ok { color: var(--acc); } #status.err { color: var(--red); } #status.note { color: var(--tx2); }
+label.chk { color: var(--tx2); font-size: 12.5px; display: flex; align-items: center; gap: 5px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.mod { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.mod.off { opacity: .55; }
+.mod h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 1px; color: var(--tx2);
+  display: flex; align-items: center; }
+.mod h3 b { color: var(--tx); margin-right: 6px; }
+.mod h3 select { flex: 1; margin-left: 8px; }
+.mod select { background: var(--panel2); color: var(--tx); border: 1px solid var(--line);
+  border-radius: 5px; padding: 4px 6px; font: 12.5px var(--mono); }
+.sw { width: 34px; height: 18px; border-radius: 10px; background: var(--line); position: relative;
+  cursor: pointer; flex: none; transition: background .15s; }
+.sw i { position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--tx2); transition: left .15s; }
+.sw.on { background: #10352e; box-shadow: inset 0 0 0 1px var(--acc); }
+.sw.on i { left: 19px; background: var(--acc); }
+.par { display: grid; grid-template-columns: 84px 1fr 74px; gap: 8px; align-items: center; margin-top: 7px; }
+.par .pn { font: 11px var(--mono); color: var(--tx2); letter-spacing: .5px; }
+.par input[type=range] { width: 100%; accent-color: var(--acc); height: 4px; }
+.par .pv { font: 12px var(--mono); text-align: right; }
+.par select { grid-column: 2 / 4; }
+.expbar { margin-top: 14px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 12px;
+  align-items: center; font: 12px var(--mono); color: var(--tx2); }
+.expbar input { width: 56px; background: var(--panel2); color: var(--tx);
+  border: 1px solid var(--line); border-radius: 5px; padding: 4px; }
+.ai { margin-top: 14px; display: flex; gap: 8px; }
+.ai input { flex: 1; background: var(--panel2); border: 1px solid var(--line); color: var(--tx);
+  padding: 8px 10px; border-radius: 6px; font: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">dnafx<span>·</span>editor<span>·</span>go</div>
+  <div class="meta" id="devmeta">connecting…</div>
+  <span class="badge" id="fake" hidden>EMULATOR</span>
+  <button style="margin-left:auto" onclick="loadPreset('live')">Live preset</button>
+  <button onclick="reloadList()">⟳ List</button>
+</header>
+<main>
+  <aside>
+    <div class="tools">
+      <button style="flex:1" onclick="loadPreset('live')">LIVE</button>
+    </div>
+    <div id="list"></div>
+  </aside>
+  <section class="editor">
+    <div class="phead">
+      <input id="name" maxlength="14" spellcheck="false">
+      <span class="tag" id="slotTag">no preset</span>
+      <button class="primary" id="saveBtn" onclick="save()" disabled>Save to flash</button>
+      <button id="selectBtn" onclick="selectNow()" disabled>Listen (select)</button>
+      <label class="chk"><input type="checkbox" id="fac"> factory unlock</label>
+    </div>
+    <div id="status" class="note">Pick a preset on the left, or hit LIVE. Only user slots (U, amber) are writable; every save is verified by re-reading the pedal.</div>
+    <div class="grid" id="mods"></div>
+    <div class="expbar" id="exp"></div>
+    <div class="ai">
+      <input id="aiPrompt" placeholder="AI preset brief… e.g. “80s metal rhythm, tight gate, big hall”">
+      <button class="warn" id="aiBtn" onclick="aiGen()">✦ Generate</button>
+    </div>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let CAT = null, CUR = null, SLOT = 0, DIRTY = false, USER = 151, LIVE = 0;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+function post(path, body) {
+  return api(path, {method: 'POST', body: JSON.stringify(body)});
+}
+function status(msg, cls) { const s = $('#status'); s.textContent = msg; s.className = cls; }
+function dirty(v) { DIRTY = v; $('#saveBtn').disabled = !v || !SLOT; }
+
+async function boot() {
+  const info = await api('/api/info');
+  USER = info.user;
+  $('#devmeta').textContent = info.model + (info.fw ? ' · FW ' + info.fw : '');
+  $('#fake').hidden = !info.fake;
+  CAT = await api('/api/catalog');
+  await reloadList();
+  await loadPreset('live');
+}
+
+async function reloadList() {
+  status('reading all 200 slots…', 'note');
+  try {
+    const l = await api('/api/list');
+    LIVE = l.live;
+    $('#list').innerHTML = l.items.map(it =>
+      `<div class="slot${it.n===LIVE?' live':''}" data-n="${it.n}" onclick="loadPreset(${it.n})">` +
+      `<span class="u">${it.user?'U':''}</span>P${String(it.n).padStart(3,'0')}` +
+      `<span class="${it.name==='(no data)'?'no':''}">&nbsp;${esc(it.name)}</span></div>`).join('');
+    mark();
+    status('bank loaded — P001–P' + (USER-1) + ' factory, P' + USER + '+ user', 'note');
+  } catch (e) { status('list failed: ' + e.message, 'err'); }
+}
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function mark() {
+  document.querySelectorAll('.slot').forEach(el =>
+    el.classList.toggle('sel', +el.dataset.n === SLOT));
+}
+
+async function loadPreset(slot) {
+  try {
+    CUR = await api('/api/preset?slot=' + slot);
+    SLOT = typeof slot === 'number' ? slot : CUR.slot;
+    dirty(false);
+    $('#name').value = CUR.name;
+    $('#slotTag').textContent = (SLOT ? 'P' + String(SLOT).padStart(3,'0') : 'unsaved') +
+      (SLOT >= USER ? ' · user' : SLOT ? ' · factory (locked)' : '');
+    $('#fac').checked = false;
+    render(); mark();
+    status(typeof slot === 'string' ? 'live signal — saving writes it into its own slot' :
+      'loaded from P' + String(SLOT).padStart(3,'0'), 'note');
+  } catch (e) { status('load failed: ' + e.message, 'err'); }
+}
+
+function render() {
+  $('#mods').innerHTML = CUR.modules.map((m, i) => cardHTML(m, i)).join('');
+  const ex = $('#exp');
+  ex.innerHTML = '<b>EXP</b>' + ['MODULE_CTRL','PARA_CTRL','FUN_SWITCH','VOL_SWITCH','VOL_MIN','VOL_MAX']
+    .map((k, i) => `<span>${k.replace('_',' ')} <input type="number" min="0" max="65535" value="${CUR.exp[i]}" oninput="setExp(${i},this.value)"></span>`)
+    .join('');
+}
+
+function cardHTML(m, i) {
+  const sec = CAT[i];
+  if (!sec) return '';
+  const opts = sec.effects.map((e, j) =>
+    `<option value="${j}" ${j===m.type?'selected':''}>${String(e.id).padStart(2,'0')}: ${esc(e.name)}</option>`).join('');
+  const eff = sec.effects[m.type];
+  let pars = '';
+  if (eff) pars = eff.params.map(p => parHTML(m, i, p)).join('');
+  return `<div class="mod${m.on?'':' off'}" id="mod${i}">
+    <h3><b>${i+1} ${sec.name}</b>
+      <span class="sw${m.on?' on':''}" onclick="toggle(${i})"><i></i></span>
+      <select onchange="setType(${i}, +this.value)">${opts}</select></h3>${pars}</div>`;
+}
+
+function parHTML(m, i, p) {
+  const raw = m.words[p.slot] ?? (p.shift || 0);
+  if (p.items) {
+    const opts = p.items.map((it, j) =>
+      `<option value="${j}" ${j===raw?'selected':''}>${esc(it)}</option>`).join('');
+    return `<div class="par"><span class="pn">${esc(p.name)}</span>
+      <select onchange="setPar(${i},${p.slot},+this.value)">${opts}</select></div>`;
+  }
+  const disp = raw - p.shift;
+  return `<div class="par"><span class="pn">${esc(p.name)}</span>
+    <input type="range" min="${p.min}" max="${p.max}" value="${disp}"
+      oninput="setPar(${i},${p.slot},+this.value+${p.shift}); this.nextElementSibling.textContent=this.value+'${p.unit||''}'">
+    <span class="pv">${disp}${p.unit||''}</span></div>`;
+}
+
+function refreshCard(i) {
+  const el = document.getElementById('mod' + i);
+  const div = document.createElement('div');
+  div.innerHTML = cardHTML(CUR.modules[i], i);
+  el.replaceWith(div.firstChild);
+}
+function toggle(i) { const m = CUR.modules[i]; m.on = !m.on; dirty(true); refreshCard(i); }
+function setType(i, t) { const m = CUR.modules[i]; m.type = t; if (m.words[1] !== undefined) m.words[1] = t; dirty(true); refreshCard(i); }
+function setPar(i, slot, v) { CUR.modules[i].words[slot] = v; dirty(true); }
+function setExp(i, v) { CUR.exp[i] = +v; dirty(true); }
+$('#name').addEventListener('input', () => dirty(true));
+
+async function save() {
+  const body = {slot: SLOT, name: $('#name').value, modules: CUR.modules, exp: CUR.exp,
+                allowFactory: $('#fac').checked};
+  $('#saveBtn').disabled = true;
+  try {
+    await post('/api/save', body);
+    dirty(false);
+    status('P' + String(SLOT).padStart(3,'0') + ' written and verified by re-read ✓', 'ok');
+    reloadList();
+  } catch (e) { status('save failed: ' + e.message, 'err'); dirty(true); }
+}
+
+async function selectNow() {
+  try {
+    await post('/api/select', {slot: CUR.slot || SLOT});
+    LIVE = CUR.slot || SLOT;
+    status('listening to P' + String(LIVE).padStart(3,'0') + ' (flash untouched)', 'ok');
+    reloadList();
+  } catch (e) { status('select failed: ' + e.message, 'err'); }
+}
+
+async function aiGen() {
+  const prompt = $('#aiPrompt').value.trim();
+  if (!prompt) { status('type a brief first', 'note'); return; }
+  $('#aiBtn').disabled = true;
+  status('generating…', 'note');
+  try {
+    const r = await post('/api/ai', {prompt});
+    CUR = r.preset; SLOT = 0; dirty(true);
+    $('#name').value = CUR.name;
+    $('#slotTag').textContent = 'AI result — choose a user slot, then Save';
+    render(); mark();
+    (r.warnings || []).forEach(w => console.log('ai note:', w));
+    status(`generated by ${r.source}${(r.warnings||[]).length ? ' · ' + r.warnings.length + ' note(s) — see console' : ''} — pick a free user slot on the left, then Save`, 'ok');
+  } catch (e) { status('AI failed: ' + e.message, 'err'); }
+  $('#aiBtn').disabled = false;
+}
+$('#aiPrompt').addEventListener('keydown', e => { if (e.key === 'Enter') aiGen(); });
+
+boot().catch(e => status('cannot reach device: ' + e.message, 'err'));
+</script>
+</body>
+</html>

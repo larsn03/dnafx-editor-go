@@ -4,10 +4,10 @@ Linux-native editor for the **Harley Benton DNAfx GiT** series (original, Core,
 Advanced — USB `0483:5703`), written in Go. Recreation of the official
 Windows/macOS "DNAfx GiT Advanced" editor plus AI-generated presets.
 
-Design plan: [SPEC.md](SPEC.md) · Status: **M1 complete** — verified live on a
-real DNAfx GiT Advanced (all 200 presets read, zero flash writes; SPEC
-Appendix D). Write verbs and AI are implemented and emulator-tested; the
-device-write steps await an explicit go-ahead.
+Design plan: [SPEC.md](SPEC.md) · Status: **M1 + M5-web complete** — verified
+live on a real DNAfx GiT Advanced (all 200 presets read, zero flash writes;
+SPEC Appendix D). Web GUI via `serve`; write verbs and AI are implemented and
+emulator-tested; the device-write steps await an explicit go-ahead.
 
 ## Quick start
 
@@ -22,10 +22,24 @@ go build -o dnafx ./cmd/dnafx
 ./dnafx dump 151         # stored preset 151
 ./dnafx dump --phb x.phb 151    # export official-compatible .phb
 ./dnafx backup mypedal.json    # full backup + sha256 (read-only)
-./dnafx irs              # installed impulse responses
+./dnafx diff 151 152           # parameter-named comparison of two slots
+./dnafx irs                    # installed impulse responses
 ./dnafx ai -p "80s metal solo" # generate (offline bank, or LLM w/ API key)
+./dnafx random --seed 7        # catalog-valid noise preset
 ./dnafx info --fake      # everything works against the built-in emulator
 ```
+
+### Web GUI
+
+```sh
+./dnafx serve                  # http://127.0.0.1:8080/ in your browser
+./dnafx serve --fake           # same GUI against the emulator
+```
+
+Nine module cards with real effect names, enums and parameter ranges (from
+the official catalog), bank sidebar, live-preset view, EXP assignments, AI
+box. **Save to flash** goes through the exact same guarded path as the CLI
+(factory lock, verify-by-re-read).
 
 Note: Go's stdlib flag parser requires **flags before positional arguments**
 (`dnafx dump --raw 151`, not `dnafx dump 151 --raw`).
@@ -42,6 +56,8 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 ```sh
 ./dnafx select 42                      # live switch, never writes flash
+./dnafx knob amp gain 77               # live knob move (RAM + screen only)
+./dnafx exp PARA_CTRL=12               # expression assignments (live RAM)
 ./dnafx save --slot 152 --name "MY PATCH"   # store live sound (confirm/--yes)
 ./dnafx import tone.phb --to 153
 ./dnafx rename 153 NEW NAME
@@ -60,6 +76,7 @@ recipe bank answers offline.
 | path | what |
 |---|---|
 | `cmd/dnafx/` | CLI front-end (stdlib flags, zero dependencies) |
+| `cmd/dnafx/web/` | embedded web GUI (served by `dnafx serve`) |
 | `device/protocol/` | frame codec, CRC, 64-byte report chunker, stream parser (golden-tested against official captures) |
 | `device/transport/` | Linux hidraw (default) + libusb fallback (`-tags gousb`) |
 | `device/` | command/session layer, flows (read-all, write+verify), INFO parsing |

@@ -30,15 +30,22 @@ read-only commands (never write flash):
   info                    device identity            (read-only)
   list                    all 200 preset slots + names
   dump [slot]             live preset (or stored slot); --phb FILE exports
+  diff A B                compare two stored presets
   backup FILE             full backup of every preset (+ integrity hash)
   irs                     installed impulse responses
   level                   show input / OTG levels
 
+graphical editor:
+  serve                   web GUI on http://127.0.0.1:8080/ (same rules apply)
+
 device commands (change live sound, never flash):
   select N                switch preset (P###, flash untouched)
   page N                  switch display page
+  knob M P V              live knob: module M param P (names ok) to value V
+  exp N [K=V...]          read/set expression (function) assignments
   level input|otg N       set a global level
   ai -p BRIEF             generate a preset from text (offline bank or LLM)
+  random [NAME]           random catalog-valid preset preview
 
 flash commands (require --yes when not interactive):
   save [--slot N] [--name NAME]   store current live sound to flash
@@ -71,6 +78,8 @@ func main() {
 		err = runList(os.Args[2:])
 	case "dump":
 		err = runDump(os.Args[2:])
+	case "diff":
+		err = runDiff(os.Args[2:])
 	case "backup":
 		err = runBackup(os.Args[2:])
 	case "restore":
@@ -83,6 +92,12 @@ func main() {
 		err = runClear(os.Args[2:])
 	case "save":
 		err = runSave(os.Args[2:])
+	case "knob":
+		err = runKnob(os.Args[2:])
+	case "exp":
+		err = runExp(os.Args[2:])
+	case "random":
+		err = runRandom(os.Args[2:])
 	case "select":
 		err = runSelect(os.Args[2:])
 	case "level":
@@ -93,6 +108,8 @@ func main() {
 		err = runIrs(os.Args[2:])
 	case "ai":
 		err = runAI(os.Args[2:])
+	case "serve":
+		err = runServe(os.Args[2:])
 	case "version":
 		fmt.Println("dnafx", version)
 	case "help", "-h", "--help":
