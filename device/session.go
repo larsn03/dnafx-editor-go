@@ -23,6 +23,9 @@ const (
 	WritePacing = 2 * time.Millisecond
 	// ReplyTimeout is the per-attempt wait for the expected reply.
 	ReplyTimeout = 500 * time.Millisecond
+	// WriteTimeout is the longer wait for flash-writing commands (the
+	// hardware-verified editor allows 3 s for WRITE_PRESET).
+	WriteTimeout = 3 * time.Second
 	// ReadAttempts bounds resends of idempotent read commands only.
 	ReadAttempts = 3
 
@@ -136,16 +139,69 @@ func ParseInfo(data []byte) *DeviceInfo {
 // ExchangeRead sends cmd and waits for want, resending up to ReadAttempts
 // times (safe only for commands that change nothing on the device).
 func (s *Session) ExchangeRead(cmd byte, data []byte, want byte) (*protocol.Frame, error) {
-	return s.exchange(cmd, data, want, ReadAttempts)
+	return s.exchange(cmd, data, want, ReadAttempts, ReplyTimeout)
 }
 
 // ExchangeWrite sends cmd once and waits for want. Write commands are never
 // auto-retried (SPEC §3.2): a timeout is reported, and the caller decides.
 func (s *Session) ExchangeWrite(cmd byte, data []byte, want byte) (*protocol.Frame, error) {
-	return s.exchange(cmd, data, want, 1)
+	return s.exchange(cmd, data, want, 1, WriteTimeout)
 }
 
-func (s *Session) exchange(cmd byte, data []byte, want byte, attempts int) (*protocol.Frame, error) {
+// SendFire sends a frame without waiting for any reply (PAGE switches and
+// live module writes are unsolicited-reply commands on the device).
+func (s *Session) SendFire(cmd byte, data []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.send(protocol.Build(cmd, data))
+}
+
+// Collect gathers frames with opcode want until count have arrived or the
+// stream goes silent for idle (whichever comes first). It is the READ_ALL
+// stream reader: a quiet bus, not a fixed count, ends the transfer — exactly
+// the strategy the hardware-verified WebHID editor uses.
+func (s *Session) Collect(want byte, count int, idle, total time.Duration) []protocol.Frame {
+	var out []protocol.Frame
+	deadline := time.Now().Add(total)
+	idleT := time.NewTimer(idle)
+	defer idleT.Stop()
+	for len(out) < count {
+		select {
+		case f, ok := <-s.frames:
+			if !ok {
+				return out
+			}
+			if f.Cmd == want {
+				out = append(out, f)
+				if !idleT.Stop() {
+					select {
+					case <-idleT.C:
+					default:
+					}
+				}
+				idleT.Reset(idle)
+			} else {
+				s.buffer(f)
+			}
+		case <-idleT.C:
+			if len(out) > 0 {
+				return out // stream went quiet after data
+			}
+			if time.Now().After(deadline) {
+				return out
+			}
+			idleT.Reset(idle)
+		case <-s.done:
+			return out
+		}
+		if time.Now().After(deadline) {
+			return out
+		}
+	}
+	return out
+}
+
+func (s *Session) exchange(cmd byte, data []byte, want byte, attempts int, timeout time.Duration) (*protocol.Frame, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -155,7 +211,7 @@ func (s *Session) exchange(cmd byte, data []byte, want byte, attempts int) (*pro
 		if err := s.send(frame); err != nil {
 			return nil, err
 		}
-		f, err := s.await(want, ReplyTimeout)
+		f, err := s.await(want, timeout)
 		if err == nil {
 			return f, nil
 		}
