@@ -18,7 +18,7 @@ import (
 // Device is a transport.Device emulating a pedal.
 type Device struct {
 	mu      sync.Mutex
-	recs    [201][]byte // 1-based slot → 159-byte record
+	recs    [256][]byte // 1-based slot → 159-byte record (real firmware answers any slot byte 1..255)
 	current int
 	page    int
 	levels  [2]int // input, otg
@@ -29,13 +29,17 @@ type Device struct {
 	sent []protocol.Frame // debug: all valid host frames received
 }
 
-// New builds an emulator with 200 plausible presets.
+// New builds an emulator with 200 plausible presets plus blank records from
+// 201 on — mirroring the live Advanced, whose firmware replies to READ_PRESET
+// for every slot byte up to 255.
 func New() *Device {
 	f := &Device{current: 1, page: 5, replies: make(chan []byte, 64), levels: [2]int{10, 10}}
-	for n := 1; n <= 200; n++ {
+	for n := 1; n <= 255; n++ {
 		p := preset.Empty(&preset.Core)
 		p.Slot = n
-		p.Name = fmt.Sprintf("P%03d", n)
+		if n <= 200 {
+			p.Name = fmt.Sprintf("P%03d", n)
+		}
 		if n == 1 {
 			p.Modules[0] = preset.Module{On: true, Type: 0, Words: []int{50, 50, 50, 50}}
 		}
@@ -109,7 +113,7 @@ func (f *Device) respond(fr *protocol.Frame) {
 		f.queue(device.ReplyInfo, infoPayload())
 	case device.CmdSelectPreset:
 		if len(fr.Data) > 0 {
-			if n := int(fr.Data[0]); n >= 1 && n <= 200 {
+			if n := int(fr.Data[0]); n >= 1 && n <= 255 {
 				f.current = n
 			}
 		}
@@ -121,7 +125,7 @@ func (f *Device) respond(fr *protocol.Frame) {
 		if len(fr.Data) > 0 {
 			n = int(fr.Data[0])
 		}
-		if n >= 1 && n <= 200 {
+		if n >= 1 && n <= 255 && f.recs[n] != nil {
 			f.queue(device.ReplyPresetOne, f.recs[n])
 		} else {
 			f.queue(device.ReplyPresetOne, []byte{byte(n), 0xFF}) // error-ish marker
@@ -133,7 +137,7 @@ func (f *Device) respond(fr *protocol.Frame) {
 	case device.CmdWritePreset, device.CmdSaveCurrent, device.CmdSaveOther:
 		if len(fr.Data) >= preset.Core.RecordLen {
 			slot := int(fr.Data[0])
-			if slot >= 1 && slot <= 200 {
+			if slot >= 1 && slot <= 255 {
 				f.recs[slot] = append([]byte(nil), fr.Data[:preset.Core.RecordLen]...)
 			}
 		}

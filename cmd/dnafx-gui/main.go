@@ -14,8 +14,10 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/larsn03/dnafx-editor-go/ai"
@@ -148,25 +150,27 @@ func (g *gui) build() {
 		g.loadSlot(id + 1)
 	}
 
+	left := container.NewBorder(widget.NewLabel("Preset bank"), nil, nil, nil, g.list)
+
 	g.nameEnt = widget.NewEntry()
 	g.nameEnt.SetPlaceHolder("preset name (14 chars)")
 	g.status = widget.NewLabel("connecting…")
 	g.prompt = widget.NewEntry()
 	g.prompt.SetPlaceHolder("AI brief… e.g. 80s metal rhythm, tight gate, big hall")
 
-	top := container.NewVBox(
-		container.NewHBox(
-			widget.NewButton("Load live", g.loadLive),
-			widget.NewButton("Reload bank", g.reloadBank),
-			widget.NewButton("Random", func() { g.apply(ai.Random(g.p.cat, g.p.sp, time.Now().UnixNano()).Preset) }),
-			g.nameEnt,
-			widget.NewButton("Save to flash", func() { g.save(false) }),
-			widget.NewButton("Listen (select)", g.selectNow),
-		),
-		container.NewHBox(widget.NewLabel("AI"), g.prompt,
-			widget.NewButton("Generate", g.generate)),
-		g.status,
+	actions := container.NewHBox(
+		widget.NewButton("Load live", g.loadLive),
+		widget.NewButton("Reload bank", g.reloadBank),
+		widget.NewButton("Random", func() { g.apply(ai.Random(g.p.cat, g.p.sp, time.Now().UnixNano()).Preset) }),
 	)
+	saveRow := container.NewHBox(
+		widget.NewButton("Save to flash", func() { g.save(false) }),
+		widget.NewButton("Listen (select)", g.selectNow),
+	)
+	nameRow := container.NewBorder(nil, nil, actions, saveRow, g.nameEnt)
+	aiRow := container.NewBorder(nil, nil, widget.NewLabel("AI brief"),
+		widget.NewButton("Generate", g.generate), g.prompt)
+	top := container.NewVBox(nameRow, aiRow)
 
 	grid := make([]fyne.CanvasObject, 9)
 	for i := range grid {
@@ -192,13 +196,19 @@ func (g *gui) build() {
 			}
 			g.rebuildParams(mc)
 		}
-		grid[i] = widget.NewCard(fmt.Sprintf("%d · %s", i+1, catalog.Sections[i]), "",
-			container.NewVBox(container.NewBorder(nil, nil, mc.check, mc.sel, nil), mc.params))
+		title := canvas.NewText(fmt.Sprintf("%d · %s", i+1, catalog.Sections[i]), theme.ForegroundColor())
+		title.TextStyle = fyne.TextStyle{Bold: true}
+		title.TextSize = 15
+		header := container.NewBorder(nil, nil, container.NewHBox(title, mc.check), nil, mc.sel)
+		// empty card title on purpose: widget.Card renders huge headline titles,
+		// the compact bold label above is ours.
+		grid[i] = widget.NewCard("", "", container.NewVBox(header, mc.params))
 	}
 
-	left := container.NewBorder(widget.NewLabel("Preset bank"), nil, nil, nil, g.list)
-	g.win.SetContent(container.NewBorder(top, nil, left, nil,
-		container.NewScroll(container.NewGridWrap(fyne.NewSize(400, 340), grid...))))
+	editor := container.NewScroll(container.NewGridWithColumns(3, grid...))
+	split := container.NewHSplit(left, editor)
+	split.Offset = 0.16
+	g.win.SetContent(container.NewBorder(top, g.status, nil, nil, split))
 
 	g.setStatus(fmt.Sprintf("%s · FW %s · %s — reads are free; Save writes flash and re-reads to verify",
 		g.p.info.Name, g.p.info.Firmware, g.p.s.Description()))

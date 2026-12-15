@@ -289,6 +289,10 @@ padding on read. Non-conforming names rejected on write, sanitized on display.
 ### 6.5 Factory/user split (write model)
 
 On Core, **P001–P150 factory, P151–P200 user** (official manual, enforced by ekoppen).
+On **Advanced** the firmware bank is larger than the manual's "up to 200":
+live READ_ALL streams **slots 1–210** — P201–P210 are user presets (device UI
+ends at P210) — and READ_PRESET answers any slot byte 1–255 with a 159-B
+record (211+ hold blank RAM). User region is therefore P151–P210.
 `ModelSpec` carries the boundary; the Go app refuses writes below it by default
 (`--allow-factory` overrides with a second confirmation). **Confirmed live on Advanced
 2026-12-15:** slots 1–150 carry the official factory bank names (“US Clean”, “JET
@@ -518,7 +522,7 @@ no driver detach, no bus reset). **All commands read-only; zero flash writes.**
 | CONNECT `0x00` → `0x01` | model string `DNAfx_GiT_Advanced` (underscores!); versions at offsets 32/39/46 (7 B each, `V1.0.0`), extra `A` at 53, another `V1.0.0` at 55 |
 | READ_PRESET `0xA1 [151]` → `0x21` | `len = 0xA0` ⇒ **159-byte record**, byte-compatible with the Core layout; values decode sanely (name “BIG OD”, CAB enums `EL34`/`U47`, EQ at raw 16) |
 | READ_CURRENT `0xB0` → `0x30` | live dump decodes with the Core live layout (`[slot, page] + modules + exp`) |
-| READ_ALL `0xA0` → `0x20` burst | **200/200 presets**: 198 streamed, 2 filled via per-slot `0xA1` reads (gap-fill works) |
+| READ_ALL `0xA0` → `0x20` burst | **210/210 presets**: 194+ streamed (incl. P201–P210 user presets), rest filled via per-slot `0xA1` reads (gap-fill works). Initial 200-slot assumption corrected by live probe: firmware streams its whole bank; P210 = last preset ("HAN DS C") |
 | IR NAMES `0xC1` → `0x41` | **20 IR slots**, all “EMPTY” (fixed-width 32 B entries) |
 | CRC | every device→host frame passes the strict CCITT(init 0)/invert check — RX rule 100 % confirmed |
 | Factory boundary | 1–150 official factory names, 151–200 user names ⇒ Core’s 150/50 split holds |

@@ -55,7 +55,10 @@ var Core = Spec{
 // Seeded from the Core layout; record length is auto-detected on the first
 // READ_ALL stream and any mismatch is surfaced (Phase 0, SPEC §11).
 var Advanced = Spec{
-	Model: "advanced", Label: "DNAfx GiT Advanced", Presets: 200,
+	Model: "advanced", Label: "DNAfx GiT Advanced", Presets: 210,
+	// 210, not the manual's "up to 200": live READ_ALL (2026-12-15) streams
+	// slots 1..210 — 201..210 are user presets (device UI ends at P210) —
+	// and READ_PRESET answers any slot byte up to 255 with RAM/flash data.
 	RecordLen: 159, NameLen: 14,
 	Words:          [9]int{6, 5, 8, 7, 5, 11, 9, 9, 6},
 	UserFirst:      151,

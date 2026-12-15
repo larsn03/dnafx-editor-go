@@ -30,8 +30,11 @@ func TestReadAllFake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recs) != 200 {
-		t.Fatalf("got %d presets, want 200 (missing %v)", len(recs), st.Missing)
+	if len(recs) != sp.Presets {
+		t.Fatalf("got %d presets, want %d (missing %v)", len(recs), sp.Presets, st.Missing)
+	}
+	if sp.Model == "advanced" && st.GapsFilled != sp.Presets-200 {
+		t.Errorf("gaps filled = %d, want the 201..%d tail (%d)", st.GapsFilled, sp.Presets, sp.Presets-200)
 	}
 	if st.RecordLenDetected != sp.RecordLen {
 		t.Errorf("detected record length %d, want %d", st.RecordLenDetected, sp.RecordLen)

@@ -27,6 +27,7 @@ var ErrVerify = errors.New("post-write verification mismatch")
 // AllStatus reports what ReadAll learned about the device layout.
 type AllStatus struct {
 	RecordLenDetected int      // byte length of one streamed record (Phase-0 probe)
+	MaxSlot           int      // highest slot byte seen in the stream
 	GapsFilled        int      // slots fetched individually after the stream
 	Missing           []int    // slots with no data at all
 	IRNames           []string // payload of the NAMES request that precedes READ_ALL
@@ -47,7 +48,9 @@ func (s *Session) ReadAll(sp *preset.Spec) (map[int][]byte, *AllStatus, error) {
 		return nil, nil, fmt.Errorf("READ_ALL: %w", err)
 	}
 	recs := make(map[int][]byte, sp.Presets)
-	frames := s.Collect(ReplyPresetData, sp.Presets, StreamIdle, StreamTotal)
+	// Collect beyond the layout count: Advanced streams its full bank (e.g.
+	// P201..P210 on top of a 200-slot layout), so never stop at sp.Presets.
+	frames := s.Collect(ReplyPresetData, 256, StreamIdle, StreamTotal)
 	for _, f := range frames {
 		rec := f.Data
 		if len(rec) < 1 {
@@ -61,11 +64,18 @@ func (s *Session) ReadAll(sp *preset.Spec) (map[int][]byte, *AllStatus, error) {
 			}
 		}
 		slot := int(rec[0])
-		if slot >= 1 && slot <= sp.Presets {
+		if slot >= 1 && slot <= 255 {
 			recs[slot] = append([]byte(nil), rec...)
+			if slot > st.MaxSlot {
+				st.MaxSlot = slot
+			}
 		}
 	}
 
+	if st.MaxSlot > sp.Presets {
+		fmt.Printf("note: device streamed slot P%03d but the %s layout caps at %d — update the layout registry (SPEC)\n",
+			st.MaxSlot, sp.Label, sp.Presets)
+	}
 	for n := 1; n <= sp.Presets; n++ {
 		if _, ok := recs[n]; ok {
 			continue

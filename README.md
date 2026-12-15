@@ -5,7 +5,7 @@ Advanced — USB `0483:5703`), written in Go. Recreation of the official
 Windows/macOS "DNAfx GiT Advanced" editor plus AI-generated presets.
 
 Design plan: [SPEC.md](SPEC.md) · Status: **M1 + M5-web complete** — verified
-live on a real DNAfx GiT Advanced (all 200 presets read, zero flash writes;
+live on a real DNAfx GiT Advanced (all 210 presets read, zero flash writes;
 SPEC Appendix D). Web GUI via `serve`; write verbs and AI are implemented and
 emulator-tested; the device-write steps await an explicit go-ahead.
 
@@ -17,7 +17,7 @@ go build -o dnafx ./cmd/dnafx
 
 ./dnafx scan             # list connected pedals (read-only)
 ./dnafx info             # handshake: model, firmware, layout registry
-./dnafx list             # all 200 slots (U = user-writable, > = live)
+./dnafx list             # all preset slots (U = user-writable, > = live)
 ./dnafx dump             # live preset as the pedal screen shows it
 ./dnafx dump 151         # stored preset 151
 ./dnafx dump --phb x.phb 151    # export official-compatible .phb
