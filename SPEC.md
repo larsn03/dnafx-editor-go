@@ -198,11 +198,13 @@ name, zero-padded — accepted by the device (frame CRC ignored).
   `[SW, TYPE, params…]` as **16-bit LE words** (param count = words−2).
 * **Original GiT (lminiero):** 184 bytes with different word counts
   (`[4,4,7,4,4,6,9,5,4]`, fixed 9 param slots per module, name 16 B region).
-* **Advanced: unknown — Phase 0 decides.** Same grammar, possibly a third size (the app
-  adds EXP data + output settings). The decoder must therefore be **layout-driven**: a
-  `ModelSpec` struct (record length, module word counts, opcode quirks, name length)
-  resolved at CONNECT from `REPLY.INFO` (model string) + measured stream lengths, not a
-  compile-time constant.
+* **Advanced — VERIFIED LIVE 2026-12-15 (Appendix D): identical to Core.**
+  READ_PRESET replies carry `len = 0x00A0`, i.e. exactly a **159-byte record**
+  with the Core word map `[6, 5, 8, 7, 5, 11, 9, 9, 6]`; every decoded value
+  (types, enums, negative-range EQ at raw 16, delay ms) is sane. The decoder
+  stays layout-driven regardless — a `ModelSpec` struct (record length,
+  module word counts, opcode quirks, name length) resolved at CONNECT from
+  `REPLY.INFO` (model string) + measured stream lengths.
 
 ---
 
@@ -288,8 +290,9 @@ padding on read. Non-conforming names rejected on write, sanitized on display.
 
 On Core, **P001–P150 factory, P151–P200 user** (official manual, enforced by ekoppen).
 `ModelSpec` carries the boundary; the Go app refuses writes below it by default
-(`--allow-factory` overrides with a second confirmation). Phase 0 must confirm the
-boundary for Advanced from the manual/device behavior; assume identical until proven.
+(`--allow-factory` overrides with a second confirmation). **Confirmed live on Advanced
+2026-12-15:** slots 1–150 carry the official factory bank names (“US Clean”, “JET
+SOLO”, …), 151–200 carry the owner’s names — the boundary is identical.
 
 ---
 
@@ -494,16 +497,37 @@ replay format for the emulator (capture → fixture is one command: `dnafx repla
 | Milestone | Deliverable | Acceptance |
 |---|---|---|
 | **M0 — protocol core** ✅ | transport (hidraw+libusb), frame codec, parser, chunker, emulator, golden tests | **Done:** all captures in Appendix A decode; `go test ./...` green; `dnafx scan` finds the real Advanced on `/dev/hidraw4`; real-handshake pending one-time udev permission |
-| **M1 — bring-up on Advanced** | `scan/info/dump` on real device, first `backup.json`, ModelSpec for Advanced confirmed | 200 names + records read with **zero** flash writes; spec deltas recorded |
-| **M2 — safe writes** | `select/save/rename/clear` + verify-after-write + factory guard + confirmations | §10.2 step 5 passes on device |
-| **M3 — formats** | `.phb` import/export, bundle backup/restore, diff/patch display | official editor imports our phb; restore byte-round-trips |
-| **M4 — AI generation** | `gen ai` (OpenAI-compat + Ollama), validator, recipe bank, `gen random` | "describe → validate → preview → save to user slot" demo; offline tests with fixtures |
-| **M5 — extras & polish** | EXP settings UI, input/OTG levels, IR list/import (post-capture), `serve` web view | — |
+| **M1 — bring-up on Advanced** ✅ | `scan/info/dump` on real device, first `backup.json`, ModelSpec for Advanced confirmed | **Done 2026-12-15:** 200/200 names + records read with **zero** flash writes; 159-B layout + factory boundary + opcodes confirmed (Appendix D) |
+| **M2 — safe writes** | `select/save/rename/clear` + verify-after-write + factory guard + confirmations | Implemented + fake-tested; **device** write step (§10.2 step 5) not yet run — needs explicit user go-ahead |
+| **M3 — formats** | `.phb` import/export, bundle backup/restore, diff/patch display | phb roundtrip proven against **official** files; backup written + self-verified on real device; restore-to-device pending |
+| **M4 — AI generation** | `gen ai` (OpenAI-compat + Ollama), validator, recipe bank, `gen random` | Implemented (offline bank + OpenAI-compatible provider); device save pending |
+| **M5 — extras & polish** | EXP settings UI, input/OTG levels, IR list/import (post-capture), `serve` web view | levels + EXP writes implemented against emulator; IR list read live (20 slots) |
 | **M6 — GUI (stretch)** | Fyne pedalboard editor | — |
 
 ---
 
 ## 14. Appendix
+
+### D. Phase-0 live bring-up results — DNAfx GiT Advanced, 2026-12-15
+
+First real-hardware session via `/dev/hidraw4` (udev rule from `docs/99-dnafx.rules`,
+no driver detach, no bus reset). **All commands read-only; zero flash writes.**
+
+| Probe | Result |
+|---|---|
+| CONNECT `0x00` → `0x01` | model string `DNAfx_GiT_Advanced` (underscores!); versions at offsets 32/39/46 (7 B each, `V1.0.0`), extra `A` at 53, another `V1.0.0` at 55 |
+| READ_PRESET `0xA1 [151]` → `0x21` | `len = 0xA0` ⇒ **159-byte record**, byte-compatible with the Core layout; values decode sanely (name “BIG OD”, CAB enums `EL34`/`U47`, EQ at raw 16) |
+| READ_CURRENT `0xB0` → `0x30` | live dump decodes with the Core live layout (`[slot, page] + modules + exp`) |
+| READ_ALL `0xA0` → `0x20` burst | **200/200 presets**: 198 streamed, 2 filled via per-slot `0xA1` reads (gap-fill works) |
+| IR NAMES `0xC1` → `0x41` | **20 IR slots**, all “EMPTY” (fixed-width 32 B entries) |
+| CRC | every device→host frame passes the strict CCITT(init 0)/invert check — RX rule 100 % confirmed |
+| Factory boundary | 1–150 official factory names, 151–200 user names ⇒ Core’s 150/50 split holds |
+
+Full backup: `backups/advanced-20261215-1709.json`, sha256
+`29bf3b77…b374a9f`, self-verified by re-parse. **Not yet exercised on the device:**
+`select/save/rename/clear/restore`, EXP writes, level writes, PAGE — all implemented
+and emulator-tested, waiting for an explicit go-ahead (§10.2 steps 4–5).
+
 
 ### A. Verified frame captures (OUT direction, 64-byte report, zeros trimmed)
 

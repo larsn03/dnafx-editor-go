@@ -4,8 +4,10 @@ Linux-native editor for the **Harley Benton DNAfx GiT** series (original, Core,
 Advanced — USB `0483:5703`), written in Go. Recreation of the official
 Windows/macOS "DNAfx GiT Advanced" editor plus AI-generated presets.
 
-Design plan: [SPEC.md](SPEC.md) · Status: **M0 complete** (protocol core,
-emulator, `scan`/`info`), M1 (hardware bring-up) next.
+Design plan: [SPEC.md](SPEC.md) · Status: **M1 complete** — verified live on a
+real DNAfx GiT Advanced (all 200 presets read, zero flash writes; SPEC
+Appendix D). Write verbs and AI are implemented and emulator-tested; the
+device-write steps await an explicit go-ahead.
 
 ## Quick start
 
@@ -13,13 +15,22 @@ emulator, `scan`/`info`), M1 (hardware bring-up) next.
 export PATH=$HOME/sdk/go/bin:$PATH   # userspace Go toolchain
 go build -o dnafx ./cmd/dnafx
 
-./dnafx version          # program version
-./dnafx info --fake      # talk to the built-in emulator (no pedal needed)
 ./dnafx scan             # list connected pedals (read-only)
-./dnafx info             # full handshake, prints model + FW versions
+./dnafx info             # handshake: model, firmware, layout registry
+./dnafx list             # all 200 slots (U = user-writable, > = live)
+./dnafx dump             # live preset as the pedal screen shows it
+./dnafx dump 151         # stored preset 151
+./dnafx dump --phb x.phb 151    # export official-compatible .phb
+./dnafx backup mypedal.json    # full backup + sha256 (read-only)
+./dnafx irs              # installed impulse responses
+./dnafx ai -p "80s metal solo" # generate (offline bank, or LLM w/ API key)
+./dnafx info --fake      # everything works against the built-in emulator
 ```
 
-One-time device permission (otherwise `info` fails with permission denied):
+Note: Go's stdlib flag parser requires **flags before positional arguments**
+(`dnafx dump --raw 151`, not `dnafx dump 151 --raw`).
+
+One-time device permission (otherwise commands fail with permission denied):
 
 ```sh
 sudo install -m644 docs/99-dnafx.rules /etc/udev/rules.d/99-dnafx.rules
@@ -27,31 +38,48 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 # replug the pedal
 ```
 
+## Flash writes (explicit verbs)
+
+```sh
+./dnafx select 42                      # live switch, never writes flash
+./dnafx save --slot 152 --name "MY PATCH"   # store live sound (confirm/--yes)
+./dnafx import tone.phb --to 153
+./dnafx rename 153 NEW NAME
+./dnafx clear 153
+./dnafx restore mypedal.json           # re-write user slots from a backup
+```
+
+Every write: explicit verb → interactive confirm (or `--yes`) → factory slots
+P001–P150 refused unless `--factory` → no auto-retry → **post-write verify by
+re-reading** (SPEC §3.2). AI generation is catalog-constrained: the model only
+emits validated JSON, never wire bytes; without `DNAFX_API_KEY` a built-in
+recipe bank answers offline.
+
 ## Layout
 
 | path | what |
 |---|---|
-| `cmd/dnafx/` | CLI front-end |
+| `cmd/dnafx/` | CLI front-end (stdlib flags, zero dependencies) |
 | `device/protocol/` | frame codec, CRC, 64-byte report chunker, stream parser (golden-tested against official captures) |
 | `device/transport/` | Linux hidraw (default) + libusb fallback (`-tags gousb`) |
-| `device/` | command/session layer: retries, pacing, trace log, INFO parsing |
+| `device/` | command/session layer, flows (read-all, write+verify), INFO parsing |
+| `device/preset/` | model layout registry (Core/Advanced/GiT) + record encode/decode |
 | `device/fake/` | in-process pedal emulator (tests + `--fake`) |
 | `catalog/` | official Advanced effect/preset catalog (from the official app) |
+| `formats/phb/` | official `.phb` JSON ↔ device presets (incl. editor quirks) |
+| `formats/bundle/` | integrity-checked backup bundles + community backup import |
+| `ai/` | AI preset generation (OpenAI-compatible API + offline recipe bank) |
 | `testdata/` | official `Empty.phb` + community PHB fixtures |
+| `backups/` | real-device backups (git-ignored, contains personal preset names) |
 | `docs/` | udev rule |
 | `assets/` | official installers (reference, not shipped) |
-
-## Non-destructive by design
-
-Every shipped command so far (`scan`, `info`) writes **nothing** to the pedal's
-flash. Later write verbs (`save`, `rename`, `restore`) require an explicit verb,
-refuse factory slots P001–P150 by default, never auto-retry, and verify by
-re-reading after each write (SPEC §3.2). Tuner & looper are physically-button
-only — not USB-controllable (SPEC Appendix C).
 
 ## Tests
 
 ```sh
-go test ./...                  # codec goldens, parser, session, emulator
+go test ./...                  # codec goldens, parser, session, emulator, flows, phb, ai
 go vet -tags gousb ./...       # libusb fallback type-check (needs libusb-1.0 headers)
 ```
+
+Tuner & looper are physically-button only — not USB-controllable
+(SPEC Appendix C).

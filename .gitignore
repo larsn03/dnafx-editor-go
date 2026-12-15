@@ -1,3 +1,4 @@
 /dnafx
 *.log
 trace.log
+/backups/
