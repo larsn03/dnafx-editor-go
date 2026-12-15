@@ -41,6 +41,28 @@ the official catalog), bank sidebar, live-preset view, EXP assignments, AI
 box. **Save to flash** goes through the exact same guarded path as the CLI
 (factory lock, verify-by-re-read).
 
+### Native GUI (Fyne)
+
+```sh
+go build -o dnafx-gui ./cmd/dnafx-gui
+./dnafx-gui            # real pedal
+./dnafx-gui --fake     # emulator
+```
+
+A native pedalboard window: bank list, nine module cards with sliders and
+effect dropdowns, Live/Random/AI buttons, and Save with a factory-overwrite
+confirmation dialog. Needs a C toolchain + X/Wayland dev headers
+(Fedora: `sudo dnf install gcc libXxf86vm-devel libXrandr-devel
+libXcursor-devel libXi-devel libXinerama-devel mesa-libGL-devel
+wayland-devel libxkbcommon-devel`). Without sudo, a runtime-only
+`libXxf86vm.so.1` can be shimmed:
+
+```sh
+mkdir -p ~/.local/lib/dnafx-shim
+ln -sf /usr/lib64/libXxf86vm.so.1 ~/.local/lib/dnafx-shim/libXxf86vm.so
+CGO_LDFLAGS="-L$HOME/.local/lib/dnafx-shim" go build -o dnafx-gui ./cmd/dnafx-gui
+```
+
 Note: Go's stdlib flag parser requires **flags before positional arguments**
 (`dnafx dump --raw 151`, not `dnafx dump 151 --raw`).
 
@@ -76,6 +98,7 @@ recipe bank answers offline.
 | path | what |
 |---|---|
 | `cmd/dnafx/` | CLI front-end (stdlib flags, zero dependencies) |
+| `cmd/dnafx-gui/` | native Fyne pedalboard editor (needs cgo/GL) |
 | `cmd/dnafx/web/` | embedded web GUI (served by `dnafx serve`) |
 | `device/protocol/` | frame codec, CRC, 64-byte report chunker, stream parser (golden-tested against official captures) |
 | `device/transport/` | Linux hidraw (default) + libusb fallback (`-tags gousb`) |

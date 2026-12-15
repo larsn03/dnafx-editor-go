@@ -502,7 +502,7 @@ replay format for the emulator (capture → fixture is one command: `dnafx repla
 | **M3 — formats** | `.phb` import/export, bundle backup/restore, diff/patch display | phb roundtrip proven against **official** files; backup written + self-verified on real device; restore-to-device pending |
 | **M4 — AI generation** | `gen ai` (OpenAI-compat + Ollama), validator, recipe bank, `gen random` | Implemented (offline bank + OpenAI-compatible provider); device save pending |
 | **M5 — extras & polish** ◐ | EXP settings UI, input/OTG levels, IR list/import (post-capture), `serve` web view | Done: `serve` web GUI (bank sidebar, 9 module cards, live view, EXP, AI box, guarded save — proven against emulator **and** real device), `knob` (0x82+i), `exp` (0x98/0xb3), `diff`, `random`. Open: IR data import/export (opcodes need capture), levels blocked by Advanced drift, `select/save/rename/restore` on real hardware pending go-ahead |
-| **M6 — GUI (stretch)** | Fyne pedalboard editor | — |
+| **M6 — GUI (stretch)** ◐ early | Fyne pedalboard editor | Delivered `cmd/dnafx-gui`: bank list, 9 module cards (catalog-driven sliders/enums), Live/Random/AI, guarded Save with factory-confirm dialog; verified rendering against emulator and real Advanced (reads). Web GUI (`serve`) remains the zero-dependency option |
 
 ---
 
