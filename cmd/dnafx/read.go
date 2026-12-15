@@ -5,12 +5,63 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/larsn03/dnafx-editor-go/device"
 	"github.com/larsn03/dnafx-editor-go/device/preset"
 	"github.com/larsn03/dnafx-editor-go/formats/bundle"
 	"github.com/larsn03/dnafx-editor-go/formats/phb"
 )
+
+// runSysinfo dumps the SYSTEM_GET (0x8C) payload: the official editor's
+// global-settings read. Layout is not decoded yet, so we print hex plus any
+// printable runs; every byte is read-only information for Phase-0 records.
+func runSysinfo(args []string) error {
+	fs := flag.NewFlagSet("sysinfo", flag.ExitOnError)
+	o := bindDevice(fs)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	d, err := o.open()
+	if err != nil {
+		return err
+	}
+	defer d.s.Close()
+	f, err := d.s.ExchangeRead(device.CmdSystemGet, []byte{0x01}, device.ReplySystemGet)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("SYSTEM_GET reply 0x%02X, %d bytes:\n%s\n",
+		f.Cmd, len(f.Data), wrapHex(hexString(f.Data)))
+	if runs := printableRunsLocal(f.Data); len(runs) > 0 {
+		fmt.Println("strings:", strings.Join(runs, ", "))
+	}
+	return nil
+}
+
+// printableRunsLocal extracts runs of ≥3 printable ASCII (IR/serial hints).
+func printableRunsLocal(b []byte) []string {
+	var out []string
+	start := -1
+	for i, v := range b {
+		ok := v >= 0x20 && v < 0x7f
+		if ok && start < 0 {
+			start = i
+		}
+		if (!ok || i == len(b)-1) && start >= 0 {
+			end := i
+			if ok && i == len(b)-1 {
+				end = i + 1
+			}
+			if end-start >= 3 {
+				out = append(out, string(b[start:end]))
+			}
+			start = -1
+		}
+	}
+	return out
+}
 
 func runList(args []string) error {
 	fs := flag.NewFlagSet("list", flag.ExitOnError)

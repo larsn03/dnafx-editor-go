@@ -28,6 +28,7 @@ usage: dnafx <command> [flags]
 read-only commands (never write flash):
   scan                    list connected DNAfx pedals
   info                    device identity            (read-only)
+  sysinfo                 raw SYSTEM_GET payload (global settings, hex+text)
   list                    all 200 preset slots + names
   dump [slot]             live preset (or stored slot); --phb FILE exports
   diff A B                compare two stored presets
@@ -74,6 +75,8 @@ func main() {
 		err = runScan(os.Args[2:])
 	case "info":
 		err = runInfo(os.Args[2:])
+	case "sysinfo":
+		err = runSysinfo(os.Args[2:])
 	case "list":
 		err = runList(os.Args[2:])
 	case "dump":

@@ -522,6 +522,7 @@ no driver detach, no bus reset). **All commands read-only; zero flash writes.**
 | IR NAMES `0xC1` → `0x41` | **20 IR slots**, all “EMPTY” (fixed-width 32 B entries) |
 | CRC | every device→host frame passes the strict CCITT(init 0)/invert check — RX rule 100 % confirmed |
 | Factory boundary | 1–150 official factory names, 151–200 user names ⇒ Core’s 150/50 split holds |
+| SYSTEM_GET `0x8C 01` → `0x0C` | **answers on Advanced**: 6 bytes `00 00 00 0A 78 00` (LE word[2] = 120 = drum tempo BPM; global-settings block, layout TBD) |
 | Level GET `0xA4`/`0xA7` | **no reply on Advanced V1.0.0** (Core-community opcode doesn’t answer — model drift confirmed; needs usbmon capture before level features ship) |
 
 Full backup: `backups/advanced-20261215-1709.json`, sha256

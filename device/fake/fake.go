@@ -140,6 +140,8 @@ func (f *Device) respond(fr *protocol.Frame) {
 		f.queue(device.ReplyWriteOK, []byte{fr.Data[0], 0})
 	case device.CmdNames:
 		f.queue(device.ReplyIRNames, irPayload())
+	case device.CmdSystemGet:
+		f.queue(device.ReplySystemGet, systemPayload())
 	case device.CmdInputLevel:
 		f.level(&f.levels[0], fr)
 		f.queue(device.ReplyInputLevel, []byte{byte(f.levels[0]), 0})
@@ -227,6 +229,18 @@ func irPayload() []byte {
 	for i, n := range names {
 		copy(b[i*32:], n)
 	}
+	return b
+}
+
+// systemPayload fakes the SYSTEM_GET global-settings block: a few plausible
+// bytes plus a device tag, mirroring what the real reply is expected to hold.
+func systemPayload() []byte {
+	b := make([]byte, 40)
+	b[0] = 0x01
+	b[1], b[2] = 12, 12 // guitar / output trim
+	b[3] = 9            // drum volume
+	b[4], b[5] = 120, 0 // drum tempo (LE word, 120 bpm)
+	copy(b[8:], []byte("HB120"))
 	return b
 }
 
